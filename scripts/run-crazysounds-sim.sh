@@ -18,7 +18,10 @@ echo "deep_link=$DEEP_LINK" >> artifacts/inputs.txt
 echo "Downloading EAS simulator artifact…"
 curl -L --fail --retry 3 -A 'cs-ios-sim-probe' -o artifacts/app.tar.gz "$ARTIFACT_URL"
 mkdir -p artifacts/extracted
-tar -tzf artifacts/app.tar.gz | tee artifacts/tar-list.txt | head -50
+# Do not pipe tar -t through head under `set -o pipefail` — head closes the
+# pipe early and the step exits 1 before the .app is even extracted.
+tar -tzf artifacts/app.tar.gz > artifacts/tar-list.txt
+head -50 artifacts/tar-list.txt
 tar -xzf artifacts/app.tar.gz -C artifacts/extracted
 APP="$(find artifacts/extracted -name '*.app' -type d | head -n 1)"
 if [[ -z "$APP" ]]; then
