@@ -62,9 +62,19 @@ LAUNCHPID=$!
 echo "launch_pid=$LAUNCHPID" > artifacts/openurl.txt
 echo "mode=simctl-launch-autoplay" >> artifacts/openurl.txt
 
+# Cold start + feed fetch + local .m4a cache needs more than a couple of seconds.
+DEADLINE=$((SECONDS+35))
+while (( SECONDS < DEADLINE )); do
+  if grep -E -q 'readyToPlay\+playing|\[cs-play\]' artifacts/sim-log.txt artifacts/launch.txt 2>/dev/null; then
+    sleep 2
+    break
+  fi
+  sleep 1
+done
 xcrun simctl io "$UDID" screenshot artifacts/simulator.png || true
+sleep 1
+xcrun simctl io "$UDID" screenshot artifacts/simulator-after-wait.png || true
 
-sleep 2
 cleanup
 trap - EXIT
 
@@ -75,6 +85,8 @@ trap - EXIT
   cat artifacts/simulator.txt
   echo "===== openurl ====="
   cat artifacts/openurl.txt 2>/dev/null || true
+  echo "===== launch ====="
+  cat artifacts/launch.txt 2>/dev/null || true
   echo "===== sim-log ====="
   cat artifacts/sim-log.txt
 } | tee artifacts/summary.txt
