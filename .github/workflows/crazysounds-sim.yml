@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   probe:
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 40
     steps:
       - name: Checkout probe scripts only

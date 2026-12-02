@@ -1,7 +1,6 @@
 name: iOS Simulator AVPlayer probe
 
 on:
-  push:
   workflow_dispatch:
 
 # Public repo: GitHub-hosted macOS minutes are free. Do not change this
