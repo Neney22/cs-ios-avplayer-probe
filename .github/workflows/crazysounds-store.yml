@@ -14,6 +14,11 @@ on:
         required: false
         default: NekleInc.Crazy-Sounds
         type: string
+      device_class:
+        description: iphone or ipad (iPad Pro 13-inch preferred)
+        required: false
+        default: iphone
+        type: string
 
 concurrency:
   group: crazysounds-store
@@ -30,6 +35,7 @@ jobs:
         env:
           ARTIFACT_URL: ${{ inputs.artifact_url }}
           BUNDLE_ID: ${{ inputs.bundle_id }}
+          DEVICE_CLASS: ${{ inputs.device_class }}
         run: bash scripts/run-crazysounds-store.sh
       - name: Upload evidence
         if: always()

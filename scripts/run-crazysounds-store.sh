@@ -5,10 +5,12 @@ cd "$ROOT"
 mkdir -p artifacts
 ARTIFACT_URL="${ARTIFACT_URL:?ARTIFACT_URL is required}"
 BUNDLE_ID="${BUNDLE_ID:-NekleInc.Crazy-Sounds}"
+DEVICE_CLASS="${DEVICE_CLASS:-iphone}"
 
 xcodebuild -version | tee artifacts/xcode-version.txt
 echo "artifact_url=$ARTIFACT_URL" > artifacts/inputs.txt
 echo "bundle_id=$BUNDLE_ID" >> artifacts/inputs.txt
+echo "device_class=$DEVICE_CLASS" >> artifacts/inputs.txt
 echo "mode=store" >> artifacts/inputs.txt
 
 echo "Downloading EAS simulator artifact…"
@@ -41,15 +43,21 @@ sleep 1
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$BUNDLE_ID" > artifacts/launch.txt 2>&1 &
 
-# Tour: home ~0-13s (play at 6s), upload ~13-20s, profile ~20s+
-sleep 8
-xcrun simctl io "$UDID" screenshot artifacts/shot-home.png || true
-sleep 6
-xcrun simctl io "$UDID" screenshot artifacts/shot-playing.png || true
-sleep 7
-xcrun simctl io "$UDID" screenshot artifacts/shot-upload.png || true
-sleep 7
-xcrun simctl io "$UDID" screenshot artifacts/shot-profile.png || true
+# Tour timings can drift; take stills often and also keep the raw video for accurate cuts on pepa.
+sleep 10
+xcrun simctl io "$UDID" screenshot artifacts/shot-10s.png || true
+sleep 5
+xcrun simctl io "$UDID" screenshot artifacts/shot-15s.png || true
+sleep 5
+xcrun simctl io "$UDID" screenshot artifacts/shot-20s.png || true
+sleep 5
+xcrun simctl io "$UDID" screenshot artifacts/shot-25s.png || true
+sleep 5
+xcrun simctl io "$UDID" screenshot artifacts/shot-30s.png || true
+sleep 5
+xcrun simctl io "$UDID" screenshot artifacts/shot-35s.png || true
+sleep 5
+xcrun simctl io "$UDID" screenshot artifacts/shot-40s.png || true
 sleep 2
 kill -INT "$RECPID" 2>/dev/null || true
 # simctl recordVideo exits on SIGINT and finalizes the file
@@ -58,4 +66,4 @@ sleep 2
 xcrun simctl io "$UDID" screenshot artifacts/shot-end.png || true
 
 # Transcode to the App Store preview size (886x1920, H.264, no audio) and stills.
-python3 scripts/transcode-store-assets.py
+python3 scripts/transcode-store-assets.py || echo "transcode skipped (pepa will finish stills from raw video)"
