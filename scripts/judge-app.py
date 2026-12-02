@@ -20,7 +20,8 @@ if mode == "upload":
     print("=== relevant log lines ===")
     for ln in relevant:
         print(ln)
-    ok = any("[cs-upload]" in ln and "ok id=" in ln for ln in lines) or any("upload ok" in ln.lower() and "disabled" not in ln.lower() for ln in lines)
+    # Do not treat the log-stream filter header (which contains the text "upload ok") as success.
+    ok = any("ok id=" in ln and "Filtering the log data" not in ln for ln in lines)
     failed = any("Couldn't publish" in ln for ln in lines) and not ok
     verdict = "PASS" if ok else "FAIL"
     Path("artifacts/verdict.txt").write_text(verdict + "\n" + "\n".join(relevant[-40:]) + "\n")

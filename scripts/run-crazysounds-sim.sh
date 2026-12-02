@@ -67,7 +67,7 @@ echo "mode=simctl-launch-autoplay" >> artifacts/openurl.txt
 # Cold start + feed fetch, or a live API convert+upload, needs more than a couple of seconds.
 if [[ "$MODE" == "upload" ]]; then
   WAIT_FOR=75
-  PATTERN='\[cs-upload\]|upload ok'
+  PATTERN='ok id='
 else
   WAIT_FOR=35
   PATTERN='readyToPlay\+playing|\[cs-play\]'
