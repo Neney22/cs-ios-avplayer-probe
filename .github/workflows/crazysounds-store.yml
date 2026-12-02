@@ -1,0 +1,40 @@
+name: Crazy Sounds iOS Simulator store assets
+
+# Downloads a prebuilt EAS *simulator-store* .app/.tar.gz from a public URL.
+# App source and secrets stay out of this public repository.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_url:
+        description: Public HTTPS URL of the EAS iOS simulator tar.gz
+        required: true
+        type: string
+      bundle_id:
+        description: iOS bundle identifier
+        required: false
+        default: NekleInc.Crazy-Sounds
+        type: string
+
+concurrency:
+  group: crazysounds-store
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - name: Checkout probe scripts only
+        uses: actions/checkout@v4
+      - name: Install, record, and capture store screens
+        env:
+          ARTIFACT_URL: ${{ inputs.artifact_url }}
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: bash scripts/run-crazysounds-store.sh
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crazysounds-store-assets
+          path: artifacts/
+          if-no-files-found: warn
