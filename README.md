@@ -9,3 +9,7 @@ Tiny public iOS Simulator app that plays the live Crazy Sounds "yeet" clip throu
 It logs `readyToPlay` and `playing` for each case. Simulator audio may be inaudible; status events are the evidence.
 
 This repository is public so GitHub Actions `macos-latest` minutes stay on the free public-repo tier. It contains no secrets and is not the Crazy Sounds app.
+
+## Crazy Sounds app simulator run
+
+A second workflow, `crazysounds-sim.yml`, installs a prebuilt EAS iOS *simulator* artifact from a URL you pass as a `workflow_dispatch` input. The Crazy Sounds source and secrets are not in this repository.

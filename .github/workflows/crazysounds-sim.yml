@@ -1,0 +1,47 @@
+name: Crazy Sounds iOS Simulator playback
+
+# Downloads a prebuilt EAS *simulator* .app/.tar.gz from a URL. The app
+# source and any secrets stay out of this public repository.
+# Public repo: GitHub-hosted macOS minutes are free. Do not make this private.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_url:
+        description: Public HTTPS URL of the EAS iOS simulator tar.gz
+        required: true
+        type: string
+      yeet_id:
+        description: Sound id to play via crazysounds://debug/play
+        required: false
+        default: 5c3ed8a6-ef04-4dcf-9dc6-f01e44df4239
+        type: string
+      bundle_id:
+        description: iOS bundle identifier
+        required: false
+        default: NekleInc.Crazy-Sounds
+        type: string
+
+concurrency:
+  group: crazysounds-sim
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout probe scripts only
+        uses: actions/checkout@v4
+      - name: Install, launch, and play in the iOS Simulator
+        env:
+          ARTIFACT_URL: ${{ inputs.artifact_url }}
+          YEET_ID: ${{ inputs.yeet_id }}
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: bash scripts/run-crazysounds-sim.sh
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crazysounds-sim-evidence
+          path: artifacts/
+          if-no-files-found: warn
