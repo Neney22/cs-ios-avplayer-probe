@@ -60,25 +60,36 @@ set +e
 xcrun simctl openurl "$UDID" "$DEEP_LINK" > artifacts/openurl.txt 2>&1
 echo "openurl_exit=$?" >> artifacts/openurl.txt
 set -e
-# Best-effort click of a system "Open in … ?" sheet, if one appears.
-osascript -e 'tell application "Simulator" to activate' >/dev/null 2>&1 || true
-osascript <<'APPLESCRIPT' >> artifacts/openurl.txt 2>&1 || true
+# "Open in Crazy Sounds?" is a SpringBoard alert *inside* the simulated
+# iPhone, not a macOS dialog, so clicking Simulator.app buttons does nothing.
+# The blue Open button is the default; with Simulator frontmost, Return is
+# forwarded into the guest and dismisses it. A later Return may also hit
+# the Google UMP "Continue" button after the app comes up.
+osascript -e 'tell application "Simulator" to activate' >> artifacts/openurl.txt 2>&1 || true
+sleep 2
+osascript >> artifacts/openurl.txt 2>&1 || true <<'APPLESCRIPT'
+tell application "Simulator" to activate
 tell application "System Events"
   tell process "Simulator"
     set frontmost to true
-    delay 1
-    if exists (button "Open" of window 1) then
-      click button "Open" of window 1
-    end if
-    repeat with w in windows
-      try
-        if exists (button "Open" of w) then click button "Open" of w
-        if exists (button "Continue" of w) then click button "Continue" of w
-      end try
-    end repeat
   end tell
+  delay 1
+  keystroke return
 end tell
 APPLESCRIPT
+echo "sent_return_for_open=1" >> artifacts/openurl.txt
+sleep 6
+osascript >> artifacts/openurl.txt 2>&1 || true <<'APPLESCRIPT'
+tell application "Simulator" to activate
+tell application "System Events"
+  tell process "Simulator" to set frontmost to true
+  delay 1
+  keystroke return
+end tell
+APPLESCRIPT
+echo "sent_return_for_consent=1" >> artifacts/openurl.txt
+sleep 2
+xcrun simctl io "$UDID" screenshot artifacts/simulator-after-return.png || true
 
 # Wait for the shared player log, or a play failure, up to 90s.
 for i in $(seq 1 90); do
