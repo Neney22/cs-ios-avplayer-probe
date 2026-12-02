@@ -1,0 +1,28 @@
+name: iOS Simulator AVPlayer probe
+
+on:
+  push:
+  workflow_dispatch:
+
+# Public repo: GitHub-hosted macOS minutes are free. Do not change this
+# repository to private — private macOS minutes are billed at 10x.
+concurrency:
+  group: ios-sim
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run AVPlayer probe on the iOS Simulator
+        run: bash scripts/run-sim.sh
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-evidence
+          path: artifacts/
+          if-no-files-found: warn

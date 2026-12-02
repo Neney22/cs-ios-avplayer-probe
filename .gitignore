@@ -1,0 +1,5 @@
+DerivedData/
+artifacts/
+.DS_Store
+xcuserdata/
+*.xcuserstate
