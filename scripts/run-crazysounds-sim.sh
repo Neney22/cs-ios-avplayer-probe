@@ -52,64 +52,15 @@ LOGPID=$!
 cleanup() { kill "$LOGPID" 2>/dev/null || true; }
 trap cleanup EXIT
 
-# Cold-start ONLY via the debug URL. Do not `simctl launch` without the URL
-# afterwards — that opens Home and a later openurl shows "Open in Crazy Sounds?".
+# Launch the app normally. The simulator-autoplay EAS build bakes
+# EXPO_PUBLIC_CS_AUTOPLAY_ID and skips the UMP form, so a pad plays
+# without crazysounds:// (which shows an "Open in … ?" SpringBoard alert).
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 sleep 1
-set +e
-xcrun simctl openurl "$UDID" "$DEEP_LINK" > artifacts/openurl.txt 2>&1
-echo "openurl_exit=$?" >> artifacts/openurl.txt
-set -e
-# "Open in Crazy Sounds?" is a SpringBoard alert *inside* the simulated
-# iPhone, not a macOS dialog, so clicking Simulator.app buttons does nothing.
-# The blue Open button is the default; with Simulator frontmost, Return is
-# forwarded into the guest and dismisses it. A later Return may also hit
-# the Google UMP "Continue" button after the app comes up.
-osascript -e 'tell application "Simulator" to activate' >> artifacts/openurl.txt 2>&1 || true
-sleep 2
-osascript >> artifacts/openurl.txt 2>&1 || true <<'APPLESCRIPT'
-tell application "Simulator" to activate
-tell application "System Events"
-  tell process "Simulator"
-    set frontmost to true
-  end tell
-  delay 1
-  keystroke return
-end tell
-APPLESCRIPT
-echo "sent_return_for_open=1" >> artifacts/openurl.txt
-sleep 6
-osascript >> artifacts/openurl.txt 2>&1 || true <<'APPLESCRIPT'
-tell application "Simulator" to activate
-tell application "System Events"
-  tell process "Simulator" to set frontmost to true
-  delay 1
-  keystroke return
-end tell
-APPLESCRIPT
-echo "sent_return_for_consent=1" >> artifacts/openurl.txt
-sleep 2
-xcrun simctl io "$UDID" screenshot artifacts/simulator-after-return.png || true
-
-# Wait for the shared player log, or a play failure, up to 90s.
-for i in $(seq 1 90); do
-  if grep -q "readyToPlay+playing" artifacts/sim-log.txt 2>/dev/null; then
-    echo "Saw readyToPlay+playing at ${i}s"
-    sleep 2
-    break
-  fi
-  if grep -q "Couldn't play this sound" artifacts/sim-log.txt 2>/dev/null; then
-    echo "Saw play failure at ${i}s"
-    sleep 2
-    break
-  fi
-  if grep -qi "debug-route ok" artifacts/sim-log.txt 2>/dev/null; then
-    echo "Saw debug-route ok at ${i}s"
-    sleep 2
-    break
-  fi
-  sleep 1
-done
+xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$BUNDLE_ID" > artifacts/launch.txt 2>&1 &
+LAUNCHPID=$!
+echo "launch_pid=$LAUNCHPID" > artifacts/openurl.txt
+echo "mode=simctl-launch-autoplay" >> artifacts/openurl.txt
 
 xcrun simctl io "$UDID" screenshot artifacts/simulator.png || true
 
