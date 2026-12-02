@@ -41,52 +41,67 @@ xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl uninstall "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl install "$UDID" "$APP"
+# Pre-grant tracking so ATT is less likely to sit on the debug route.
+xcrun simctl privacy "$UDID" grant all "$BUNDLE_ID" 2>/dev/null || true
 
 : > artifacts/sim-log.txt
 xcrun simctl spawn "$UDID" log stream --style compact --level default \
-  --predicate 'eventMessage CONTAINS "cs-play" OR eventMessage CONTAINS "CS-AUDIO" OR eventMessage CONTAINS "Couldn'"'"'t play this sound" OR subsystem CONTAINS "AVF"' \
+  --predicate 'processImagePath CONTAINS "CrazySounds" OR eventMessage CONTAINS "cs-play" OR eventMessage CONTAINS "debug play" OR eventMessage CONTAINS "Couldn'"'"'t play this sound" OR composedMessage CONTAINS "cs-play"' \
   > artifacts/sim-log.txt 2>&1 &
 LOGPID=$!
 cleanup() { kill "$LOGPID" 2>/dev/null || true; }
 trap cleanup EXIT
 
-# Cold-start via the debug deep link so expo-router opens debug/play.
-xcrun simctl openurl "$UDID" "$DEEP_LINK" > artifacts/openurl.txt 2>&1 || true
-sleep 4
-# If the process is not up yet, launch then open the URL again.
-if ! xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data >/dev/null 2>&1; then
-  echo "relaunch" >> artifacts/openurl.txt
-fi
-xcrun simctl launch --console-pty "$UDID" "$BUNDLE_ID" > artifacts/launch.txt 2>&1 &
-LAUNCHPID=$!
-sleep 8
-xcrun simctl openurl "$UDID" "$DEEP_LINK" >> artifacts/openurl.txt 2>&1 || true
+# Cold-start ONLY via the debug URL. Do not `simctl launch` without the URL
+# afterwards — that opens Home and a later openurl shows "Open in Crazy Sounds?".
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+sleep 1
+set +e
+xcrun simctl openurl "$UDID" "$DEEP_LINK" > artifacts/openurl.txt 2>&1
+echo "openurl_exit=$?" >> artifacts/openurl.txt
+set -e
+# Best-effort click of a system "Open in … ?" sheet, if one appears.
+osascript -e 'tell application "Simulator" to activate' >/dev/null 2>&1 || true
+osascript <<'APPLESCRIPT' >> artifacts/openurl.txt 2>&1 || true
+tell application "System Events"
+  tell process "Simulator"
+    set frontmost to true
+    delay 1
+    if exists (button "Open" of window 1) then
+      click button "Open" of window 1
+    end if
+    repeat with w in windows
+      try
+        if exists (button "Open" of w) then click button "Open" of w
+        if exists (button "Continue" of w) then click button "Continue" of w
+      end try
+    end repeat
+  end tell
+end tell
+APPLESCRIPT
 
-# Wait for the shared player log.
+# Wait for the shared player log, or a play failure, up to 90s.
 for i in $(seq 1 90); do
-  if grep -q "readyToPlay+playing" artifacts/sim-log.txt artifacts/launch.txt 2>/dev/null; then
+  if grep -q "readyToPlay+playing" artifacts/sim-log.txt 2>/dev/null; then
     echo "Saw readyToPlay+playing at ${i}s"
     sleep 2
     break
   fi
-  if grep -q "Couldn't play this sound" artifacts/sim-log.txt artifacts/launch.txt 2>/dev/null; then
+  if grep -q "Couldn't play this sound" artifacts/sim-log.txt 2>/dev/null; then
     echo "Saw play failure at ${i}s"
+    sleep 2
+    break
+  fi
+  if grep -qi "debug-route ok" artifacts/sim-log.txt 2>/dev/null; then
+    echo "Saw debug-route ok at ${i}s"
     sleep 2
     break
   fi
   sleep 1
 done
 
-# Best-effort real tap if the deep link did not already play.
-if ! grep -q "readyToPlay+playing" artifacts/sim-log.txt artifacts/launch.txt 2>/dev/null; then
-  bash scripts/try-axe.sh "$UDID" artifacts/axe.txt || true
-  sleep 8
-  xcrun simctl io "$UDID" screenshot artifacts/simulator-before-tap.png || true
-fi
-
 xcrun simctl io "$UDID" screenshot artifacts/simulator.png || true
 
-kill "$LAUNCHPID" 2>/dev/null || true
 sleep 2
 cleanup
 trap - EXIT
@@ -96,12 +111,10 @@ trap - EXIT
   cat artifacts/inputs.txt
   echo "===== simulator ====="
   cat artifacts/simulator.txt
-  echo "===== sim-log ====="
-  cat artifacts/sim-log.txt
-  echo "===== launch ====="
-  cat artifacts/launch.txt 2>/dev/null || true
   echo "===== openurl ====="
   cat artifacts/openurl.txt 2>/dev/null || true
+  echo "===== sim-log ====="
+  cat artifacts/sim-log.txt
 } | tee artifacts/summary.txt
 
 python3 scripts/judge-app.py
