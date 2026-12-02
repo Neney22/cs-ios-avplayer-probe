@@ -27,7 +27,10 @@ concurrency:
 
 jobs:
   probe:
-    runs-on: macos-13
+    # macos-13 was retired 2025-12-04 and never acquires a runner.
+    # macos-latest/arm64 failed to acquire earlier this morning (15m timeout).
+    # macos-15-intel is a standard (free, public-repo) Intel runner; the EAS .app is universal.
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - name: Checkout probe scripts only
