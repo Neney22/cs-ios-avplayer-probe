@@ -1,6 +1,8 @@
 from pathlib import Path
+import os
 import sys
 
+mode = os.environ.get("MODE", "play").strip().lower() or "play"
 paths = [
     Path("artifacts/sim-log.txt"),
     Path("artifacts/launch.txt"),
@@ -13,6 +15,20 @@ for p in paths:
         text += p.read_text(errors="replace") + "\n"
 
 lines = text.splitlines()
+if mode == "upload":
+    relevant = [ln for ln in lines if "cs-upload" in ln.lower() or "upload ok" in ln.lower() or "Couldn't publish" in ln]
+    print("=== relevant log lines ===")
+    for ln in relevant:
+        print(ln)
+    ok = any("[cs-upload]" in ln and "ok id=" in ln for ln in lines) or any("upload ok" in ln.lower() and "disabled" not in ln.lower() for ln in lines)
+    failed = any("Couldn't publish" in ln for ln in lines) and not ok
+    verdict = "PASS" if ok else "FAIL"
+    Path("artifacts/verdict.txt").write_text(verdict + "\n" + "\n".join(relevant[-40:]) + "\n")
+    print("VERDICT=" + verdict)
+    if not ok:
+        sys.exit("Crazy Sounds app did not log [cs-upload] ok; inspect simulator screenshots for on-screen status")
+    sys.exit(0)
+
 cs = [ln for ln in lines if "cs-play" in ln.lower() or "CS-AUDIO" in ln or "readyToPlay" in ln]
 print("=== relevant log lines ===")
 for ln in cs:
@@ -28,14 +44,11 @@ for ln in lines:
     if "readyToPlay+playing" in ln and "cs-play" in low:
         ok = True
 
-# Also accept the exact console.log format from player.ts
-# [cs-play] <id> <title> readyToPlay+playing
 if not ok:
     for ln in lines:
         if "[cs-play]" in ln and "readyToPlay+playing" in ln:
             ok = True
 
-failed = any("Couldn't play this sound" in ln for ln in lines) and not ok
 verdict = "PASS" if ok else "FAIL"
 Path("artifacts/verdict.txt").write_text(
     verdict + "\n" + "\n".join(cs[-40:]) + "\n"
