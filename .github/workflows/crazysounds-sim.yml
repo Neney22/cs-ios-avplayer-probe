@@ -21,7 +21,7 @@ on:
         default: NekleInc.Crazy-Sounds
         type: string
       mode:
-        description: play (debug play route) or upload (debug upload of a bundled MP3)
+        description: play (debug play route), upload (debug upload of a bundled MP3), or stress (rapid pad plays; app auto-routes when built with CS_PLAY_STRESS)
         required: false
         default: play
         type: string

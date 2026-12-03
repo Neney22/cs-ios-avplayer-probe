@@ -30,6 +30,35 @@ if mode == "upload":
         sys.exit("Crazy Sounds app did not log [cs-upload] ok; inspect simulator screenshots for on-screen status")
     sys.exit(0)
 
+
+if mode == "stress":
+    relevant = [ln for ln in lines if "cs-play-stress" in ln.lower() or "Couldn't play" in ln]
+    print("=== relevant log lines ===")
+    for ln in relevant:
+        print(ln)
+    done = [ln for ln in lines if "cs-play-stress" in ln.lower() and "done ok=" in ln.lower()]
+    fail_nonzero = False
+    ok = False
+    for ln in done:
+        # done ok=N fail=N cancelled=N total=N
+        low = ln.lower()
+        ok = True
+        if "fail=0" not in low.replace(" ", ""):
+            # tolerate spaces: fail=0
+            import re
+            m = re.search(r"fail=(\d+)", low)
+            if m and int(m.group(1)) != 0:
+                fail_nonzero = True
+                ok = False
+        elif "fail=0" in low:
+            ok = True
+    verdict = "PASS" if ok and not fail_nonzero else "FAIL"
+    Path("artifacts/verdict.txt").write_text(verdict + "\n" + "\n".join(relevant[-80:]) + "\n")
+    print("VERDICT=" + verdict)
+    if not ok:
+        sys.exit("Crazy Sounds stress probe did not log [cs-play-stress] done with fail=0; inspect screenshots")
+    sys.exit(0)
+
 cs = [ln for ln in lines if "cs-play" in ln.lower() or "CS-AUDIO" in ln or "readyToPlay" in ln]
 print("=== relevant log lines ===")
 for ln in cs:

@@ -48,7 +48,7 @@ xcrun simctl privacy "$UDID" grant all "$BUNDLE_ID" 2>/dev/null || true
 
 : > artifacts/sim-log.txt
 xcrun simctl spawn "$UDID" log stream --style compact --level default \
-  --predicate 'processImagePath CONTAINS "CrazySounds" OR eventMessage CONTAINS "cs-play" OR eventMessage CONTAINS "cs-upload" OR eventMessage CONTAINS "debug play" OR eventMessage CONTAINS "debug upload" OR eventMessage CONTAINS "upload ok" OR eventMessage CONTAINS "Couldn'"'"'t play this sound" OR eventMessage CONTAINS "Couldn'"'"'t publish" OR composedMessage CONTAINS "cs-play" OR composedMessage CONTAINS "cs-upload"' \
+  --predicate 'processImagePath CONTAINS "CrazySounds" OR eventMessage CONTAINS "cs-play" OR eventMessage CONTAINS "cs-upload" OR eventMessage CONTAINS "debug play" OR eventMessage CONTAINS "debug upload" OR eventMessage CONTAINS "upload ok" OR eventMessage CONTAINS "Couldn'"'"'t play this sound" OR eventMessage CONTAINS "Couldn'"'"'t publish" OR eventMessage CONTAINS "cs-play-stress" OR composedMessage CONTAINS "cs-play" OR composedMessage CONTAINS "cs-play-stress" OR composedMessage CONTAINS "cs-upload" OR eventMessage CONTAINS "debug play stress"' \
   > artifacts/sim-log.txt 2>&1 &
 LOGPID=$!
 cleanup() { kill "$LOGPID" 2>/dev/null || true; }
@@ -68,6 +68,9 @@ echo "mode=simctl-launch-autoplay" >> artifacts/openurl.txt
 if [[ "$MODE" == "upload" ]]; then
   WAIT_FOR=75
   PATTERN='ok id='
+elif [[ "$MODE" == "stress" ]]; then
+  WAIT_FOR=150
+  PATTERN='cs-play-stress.*done|\[cs-play-stress\] done'
 else
   WAIT_FOR=35
   PATTERN='readyToPlay\+playing|\[cs-play\]'
